@@ -37,6 +37,7 @@ func tail(path string, interval time.Duration, lineFn func(string)) error {
 				if cur, e := f.Stat(); e == nil {
 					if cur.Size() < st.Size() {
 						f.Seek(0, io.SeekStart)
+						r.Reset(f) // 截断后 bufio 内部缓冲还指着旧位置，重置一下
 						st = cur
 					}
 				}

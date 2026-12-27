@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -12,8 +13,8 @@ import (
 )
 
 // tail 从文件当前末尾开始，把后续新增的每一行通过 lineFn 回调出去。
-// 文件被截断（大小变小）时自动回到开头重读，避免丢数据。
-func tail(path string, interval time.Duration, lineFn func(string)) error {
+// 文件被截断（大小变小）时自动回到开头重读，避免丢数据。ctx 取消后返回。
+func tail(ctx context.Context, path string, interval time.Duration, lineFn func(string)) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -41,7 +42,11 @@ func tail(path string, interval time.Duration, lineFn func(string)) error {
 						st = cur
 					}
 				}
-				time.Sleep(interval)
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-time.After(interval):
+				}
 				continue
 			}
 			return err
@@ -56,7 +61,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "用法: go-tailf <文件>")
 		os.Exit(1)
 	}
-	if err := tail(flag.Arg(0), *interval, func(line string) {
+	if err := tail(context.Background(), flag.Arg(0), *interval, func(line string) {
 		fmt.Print(line)
 	}); err != nil {
 		fmt.Fprintln(os.Stderr, "打开失败:", err)
